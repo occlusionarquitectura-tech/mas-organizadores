@@ -208,3 +208,13 @@ body[data-ui].editing #summary #cleanRoom{display:none}
 }
 
 #modal:has(#confirmClean) .renderFooter{flex-wrap:wrap}#modal:has(#confirmClean) button{white-space:nowrap}#modal:has(#confirmClean) .cleanOption input{flex-shrink:0}@media(max-width:410px){#modal:has(#confirmClean){padding:18px}#modal:has(#confirmClean) .row:first-child{top:-18px}#modal:has(#confirmClean) .renderFooter button{flex:1 0 auto}}
+/* Muestras del editor de habitación */
+#roomGeo .pisos{display:grid;gap:8px;min-width:0}
+.pisos>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:13px;font-weight:680}
+.pisos span{color:var(--muted);font-size:12px;font-weight:550}
+.pisos [role=group]{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#roomPanel .pisos button{display:block;position:relative;padding:2px;min-width:0;min-height:38px;width:100%;background:var(--panel);border:1px solid var(--hair);border-radius:9px;overflow:hidden}
+.pisos canvas{position:static;display:block;width:100%;height:clamp(34px,5vh,48px);object-fit:cover;border-radius:6px;pointer-events:none}
+#roomPanel .pisos button:hover,#roomPanel .pisos button:focus-visible{border-color:var(--accent)}
+#roomPanel .pisos [aria-pressed=true]{border-color:var(--lineaccent);box-shadow:0 0 0 1px var(--lineaccent)}
+.pisos [aria-pressed=true]::after{content:'✓';display:grid;place-items:center;position:absolute;right:4px;bottom:4px;width:17px;height:17px;background:#b71125;color:#fff;border-radius:50%;font:700 12px/1 system-ui}

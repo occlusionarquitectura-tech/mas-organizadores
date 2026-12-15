@@ -178,7 +178,7 @@ export function iniciarHabitacion(app3d) {
   }
   function roomUI(open){app3d.$('#shop').hidden=open;app3d.$('#roomPanel').hidden=!open;app3d.$('#walls').hidden=!open;app3d.$('#areaGuide').hidden=!open;document.body.classList.toggle('editing',open)}
   app3d.$('#edit').onclick=()=>{
-   if(app3d.editing)return;app3d.stopDrag();app3d.points.clear();app3d.editing={original:JSON.stringify(app3d.state),from:app3d.mode};roomUI(true);inputs();setError();setRoomTab(false);app3d.switchView('plan')
+   if(app3d.editing)return;app3d.stopDrag();app3d.points.clear();app3d.editing={original:JSON.stringify(app3d.state),from:app3d.mode};roomUI(true);inputs();setError();setRoomTab(false);app3d.mostrarPisos();app3d.switchView('plan')
   };
   function finishRoom(commit,override){
    if(!app3d.editing||app3d.wallDrag||app3d.movingOp)return;

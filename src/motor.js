@@ -14,7 +14,10 @@ export function iniciarMotor(app3d) {
    c.strokeStyle='#74532a33';c.strokeRect(.5,.5,255,63);c.restore()}
    for(let i=-40;i<40;i++)for(let j=-10;j<11;j++){let x=i*64+j*256,y=i*64-j*256;if(x<-511||x>1024||y<-300||y>1300)continue;plank(x,y,0);plank(x+320,y-192,Math.PI/2)}
   });
-  const walltex=canvasTex(512,(c,n)=>{let g=c.createRadialGradient(245,158,10,256,170,390);g.addColorStop(0,'#f5f3ee');g.addColorStop(.7,'#e2dfd8');g.addColorStop(1,'#bbb9b4');c.fillStyle=g;c.fillRect(0,0,n,n);for(let j=0;j<45000;j++){c.fillStyle='#44423a09';c.fillRect(rnd()*512,rnd()*512,1,1)}});
+  const walltex=canvasTex(512,(c,n)=>{
+    c.fillStyle='#e8e5df';c.fillRect(0,0,n,n);
+    for(let j=0;j<45000;j++){c.fillStyle='#44423a09';c.fillRect(rnd()*n,rnd()*n,1,1)}
+  });
   const shadeTex=canvasTex(128,c=>{c.filter='blur(9px)';c.fillStyle='#20180f';c.fillRect(20,18,88,92)});
   const finishes3d=app3d.finishes.map((f,i)=>{let t=new app3d.T.TextureLoader().load(app3d.img['tex'+i],()=>app3d.paint());t.wrapS=t.wrapT=app3d.T.RepeatWrapping;t.anisotropy=4;return t});
   const boxGeo=new app3d.T.BoxBufferGeometry(1,1,1),plane=new app3d.T.PlaneBufferGeometry(1,1),matCache={},meshCache={};

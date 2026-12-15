@@ -90,7 +90,7 @@ export function iniciarRender(app3d) {
     if(mapped.has(m))return mapped.get(m);
     if(!m.isMeshPhongMaterial)return m;
     const metal=m===app3d.matCache.steel||m===app3d.matCache.hardware||m===app3d.matCache.alu||m===app3d.matCache.ledrail;
-    const panel=app3d.finishes3d.includes(m.map),floor=m.map===app3d.oak;
+    const panel=app3d.finishes3d.includes(m.map),floor=!!m.map?.userData?.piso;
     const p=own(new app3d.T.MeshStandardMaterial({color:m.color,map:m.map,side:m.side,emissive:m.emissive,
      roughness:metal?.36:panel?.63:floor?.58:m.transparent?.25:.91,metalness:metal?.48:0,
      opacity:m.opacity,transparent:m.transparent,depthWrite:m.depthWrite,

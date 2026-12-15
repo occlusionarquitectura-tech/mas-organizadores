@@ -1,4 +1,24 @@
+import { iniciarPisos } from './pisos.js';
 export function iniciarEscena(app3d) {
+  iniciarPisos(app3d);
+  const esquinas=[],geometriasMuro=[];
+  let usados=0;
+  // Mantener el grano de la pared continuo a través de puertas y ventanas.
+  function muroUV(x,b,base,top,len){
+    const geo=geometriasMuro[usados]||(geometriasMuro[usados]=app3d.boxGeo.clone());
+    usados++;
+    const {position:p,uv}=geo.attributes;
+    for(let i=0;i<p.count;i++)uv.setXY(i,(x+len/2+b*p.getX(i))/160,(base+(top-base)*(p.getY(i)+.5))/160);
+    uv.needsUpdate=true;
+    return geo;
+  }
+  function cerrarEsquinas(w,d,h,flat,material){
+    const t=flat?6:10;
+    for(const sx of [-1,1])for(const sz of [-1,1]){
+      const pieza=app3d.place(app3d.boxGeo,material,sx*(w+t)/2,flat?1:h/2,sz<0?-t/2:d+t/2,t,flat?2:h,t);
+      esquinas.push([pieza,sx<0?'left':'right',sz<0?'back':'front']);
+    }
+  }
   const frames=[],targets=[];app3d.border=null;
   const wallGroups={},arcGeometry=new app3d.T.BufferGeometry().setFromPoints(Array.from({length:41},(_,i)=>app3d.v3(Math.cos(i*Math.PI/80),0,Math.sin(i*Math.PI/80))));
   const arcMaterial=new app3d.T.LineBasicMaterial({color:0x733220});
@@ -14,8 +34,12 @@ export function iniciarEscena(app3d) {
    function chunk(x,b,base,top){
    if(b<=0||top<=base)return;
    if(flat){if(!base)box(planEdge,x,1,-3,b,2,6);return}
-   box(wallMat,x,(top+base)/2,-5,b,top-base,9);
-   if(base===0)box(trim,x,3,.1,b,6,1.2)
+      app3d.place(muroUV(x,b,base,top,len),wallMat,x,(top+base)/2,-5,b,top-base,10,parent);
+      if(base===0){
+        const izq=!horizontal&&Math.abs(x-b/2+len/2)<.001?.7:0;
+        const der=!horizontal&&Math.abs(x+b/2-len/2)<.001?.7:0;
+        if(b>izq+der)box(trim,x+(izq-der)/2,3,.35,b-izq-der,6,.7);
+      }
    }
    let edge=-len/2;
    const wood=app3d.material('oakleaf',{map:grain,color:0xffead7}),jamb=app3d.material('jamb',{color:0x764f38}),brass=app3d.material('hardware',{color:0xcdad6c,specular:0xd9ba7f,shininess:60}),metal=app3d.material('alu',{color:0x33383d,specular:0x888888,shininess:35}),glass=app3d.material('skyView',{map:glassView,emissive:0x52656b});
@@ -49,6 +73,7 @@ export function iniciarEscena(app3d) {
    let visible=app3d.mode==='plan'||(app3d.mode==='iso'?({left:x>0,right:x<0,back:z>d/2,front:z<d/2})[key]:({back:true,front:false,left:x>-w/2,right:x<w/2})[key]);
    wallGroups[key].visible=visible
    }
+    for(const [m,a,b] of esquinas)m.visible=wallGroups[a].visible&&wallGroups[b].visible;
   }
   const lightable=k=>/^(Entrepano|Cajon|Carcasa|Gabinete|Minikits)/.test(k);
   const glowMap=app3d.canvasTex(128,(c,n)=>{let g=c.createLinearGradient(0,0,0,n);g.addColorStop(0,'#fff3c7ee');g.addColorStop(.22,'#ffbd7588');g.addColorStop(.68,'#ffae5033');g.addColorStop(1,'#ffba5000');c.fillStyle=g;c.fillRect(0,0,n,n);let edge=c.createLinearGradient(0,0,n,0);edge.addColorStop(0,'#0000');edge.addColorStop(.19,'#000');edge.addColorStop(.81,'#000');edge.addColorStop(1,'#0000');c.globalCompositeOperation='destination-in';c.fillStyle=edge;c.fillRect(0,0,n,n)});
@@ -72,14 +97,17 @@ export function iniciarEscena(app3d) {
 
   function rebuild(){ledCount=0;
    while(app3d.group.children.length)app3d.group.remove(app3d.group.children[0]);frames.length=targets.length=0;
+    usados=0;esquinas.length=0;
    const w=app3d.state.width,h=app3d.state.height,bh=app3d.state.high;
    const wall=app3d.material('wall',{map:app3d.walltex}),side=app3d.material('side',{color:0xebe9e5}),trim=app3d.material('trim',{color:0xf1efea});
-   const dep=app3d.state.depth,flat=app3d.mode==='plan',planEdge=app3d.material('planEdge',{color:0x34343b}),wFloor=app3d.material('wood',{map:app3d.oak});
+   const dep=app3d.state.depth,flat=app3d.mode==='plan',planEdge=app3d.material('planEdge',{color:0x34343b});
    for(const key of ['back','left','right','front'])architecture(key,w,dep,h,flat,key==='back'?wall:side,trim,planEdge);
-   if(app3d.mode==='3d')app3d.place(app3d.plane,side,0,h,dep/2,w,dep+2).rotation.x=Math.PI/2;
+    cerrarEsquinas(w,dep,h,flat,flat?planEdge:side);
+   if(app3d.mode==='3d')app3d.place(app3d.plane,side,0,h,dep/2,w,dep).rotation.x=Math.PI/2;
    const floorW=app3d.mode==='3d'?1600:w,floorD=app3d.mode==='3d'?1600:dep;
-   app3d.oak.repeat.set(floorW/200,floorD/200);app3d.oak.center.set(.5,.5);app3d.oak.rotation=Math.PI/4;app3d.oak.updateMatrix();
-   app3d.place(app3d.plane,wFloor,0,-.1,app3d.mode==='3d'?280:dep/2,floorW,floorD).rotation.x=-Math.PI/2;
+    const centroZ=app3d.mode==='3d'?280:dep/2;
+    const wFloor=app3d.materialPiso(floorW,floorD,centroZ);
+    app3d.place(app3d.plane,wFloor,0,0,centroZ,floorW,floorD).rotation.x=-Math.PI/2;
    if(app3d.mode==='iso'){
    for(let dir of [-1,1])app3d.place(app3d.boxGeo,planEdge,dir*(w/2+3),1,dep/2,6,2,dep+12);
    for(let p of [-3,dep+3])app3d.place(app3d.boxGeo,planEdge,0,1,p,w,2,6);
