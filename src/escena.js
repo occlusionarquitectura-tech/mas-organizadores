@@ -1,4 +1,4 @@
-import { iniciarPisos } from './pisos.js';
+import { iniciarPisos } from './pisos.js?v=sastreria1';
 export function iniciarEscena(app3d) {
   iniciarPisos(app3d);
   const esquinas=[],geometriasMuro=[];

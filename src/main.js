@@ -1,14 +1,14 @@
-import { leerPrendas } from './prendas.js?v=ropa3'
+import { leerPrendas } from './prendas.js?v=sastreria1'
 import { iniciarInterfaz } from './interfaz.js'
 import { iniciarEstado } from './estado.js'
-import { iniciarMotor } from './motor.js?v=ropa3'
-import { iniciarEscena } from './escena.js'
+import { iniciarMotor } from './motor.js?v=sastreria1'
+import { iniciarEscena } from './escena.js?v=sastreria1'
 import { iniciarCamara } from './camara.js'
 import { iniciarSeleccion } from './seleccion.js'
 import { iniciarMuebles } from './muebles.js?v=tejidos1'
 import { iniciarControles } from './controles.js'
 import { iniciarLimpiar } from './limpiar.js'
-import { iniciarRender } from './render.js?v=ropa3'
+import { iniciarRender } from './render.js?v=sastreria1'
 import { iniciarDialogos } from './dialogos.js'
 import { iniciarHabitacion } from './habitacion.js'
 import { iniciarInicio } from './inicio.js'
@@ -23,7 +23,7 @@ async function iniciar() {
   const [{ models, images }, buffer, prendas] = await Promise.all([
     recurso('catalogo.json').then(r => r.json()),
     recurso('assets/geometria.bin').then(r => r.arrayBuffer()),
-    recurso('assets/prendas.bin?v=ropa3').then(r=>r.arrayBuffer()).then(leerPrendas).catch(e=>{console.warn('Sin colección de prendas',e);return null})
+    recurso('assets/prendas.bin?v=sastreria1').then(r=>r.arrayBuffer()).then(leerPrendas).catch(e=>{console.warn('Sin colección de prendas',e);return null})
   ])
   const app3d = { models, img: images, buffer, prendas }
   iniciarInterfaz(app3d)

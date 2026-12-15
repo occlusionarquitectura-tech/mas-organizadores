@@ -126,7 +126,7 @@ export function crearGuardarropa(app,vestir,material,place){
         const look=camisas[small?[0,1,4,3,2,5][i]:i];
         completarGancho(parent,x+pos,y+base,z+32.25,small?6.75:6.82);
         const ang=giro(i);
-        prenda(parent,x+pos,y+base,z+31.85,ang,look,tela);
+        prenda(parent,x+pos+(!small&&i===0?.22:0),y+base,z+31.85,ang,look,tela);
       });
     }else{
       const rack=pantaloneros[k];

@@ -1,5 +1,5 @@
-import { crearGuardarropa, esRecambio, filtrarHerrajes } from './prendas.js?v=ropa3';
-import { acabadoPrenda, suavizar, materialesPrenda } from './vestuario.js?v=ropa3';
+import { crearGuardarropa, esRecambio, filtrarHerrajes } from './prendas.js?v=sastreria1';
+import { acabadoPrenda, suavizar, materialesPrenda } from './vestuario.js?v=sastreria1';
 export function iniciarMotor(app3d) {
   app3d.renderer = undefined;
   try{app3d.renderer=new app3d.T.WebGLRenderer({canvas:app3d.el,antialias:true,preserveDrawingBuffer:true,alpha:false})}catch(e){app3d.$('#loading').innerText='Activa la aceleración gráfica o abre el planificador en Chrome, Edge o Safari con WebGL.';throw e}

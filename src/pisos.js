@@ -100,8 +100,11 @@ export function iniciarPisos(app){
     return mapas.get(id);
   }
   const actual=()=>catalogo.find(item=>item[0]===app.state.floorId)||catalogo[0];
+  const escala=()=>Math.min(200,Math.max(50,Number(app.state.floorScale)||100));
+  let plano;
   app.materialPiso=(ancho,fondo,centroZ)=>{
-    const spec=actual(),tex=mapa(spec),cm=spec[2];
+    const spec=actual(),tex=mapa(spec),cm=spec[2]*escala()/100;
+    plano=[ancho,fondo,centroZ];
     // Primero pasar de UV a cm, después rotar. Origen en la esquina posterior izquierda.
     const ang=spec[0]==='espiga'?Math.PI/4:0,a=Math.cos(ang)/cm,b=Math.sin(ang)/cm;
     const x0=(app.state.width-ancho)/2,y0=-centroZ-fondo/2;
@@ -111,10 +114,25 @@ export function iniciarPisos(app){
     tex.userData.piso=true;
     return app.material('piso-'+spec[0],{map:tex});
   };
-  let nombre,botones;
+  let nombre,botones,rango,valor,restablecer;
+  function mostrarEscala(){
+    const porcentaje=escala();
+    rango.value=porcentaje;valor.textContent=porcentaje+' %';
+    rango.setAttribute('aria-valuetext',valor.textContent);
+    restablecer.disabled=porcentaje===100;
+  }
+  function cambiarEscala(n){
+    if(!app.editing||app.wallDrag||app.movingOp){mostrarEscala();return}
+    if(n===100)delete app.state.floorScale;
+    else app.state.floorScale=n;
+    mostrarEscala();
+    // Actualizar la matriz de la textura en el plano existente sin reconstruir muebles.
+    if(plano)app.materialPiso(...plano);
+    app.draw();
+  }
   function marcar(){
     const [id,label]=actual();
-    nombre.textContent=label;
+    mostrarEscala();nombre.textContent=label;
     botones.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.piso===id)));
   }
   app.mostrarPisos=()=>{
@@ -142,7 +160,18 @@ export function iniciarPisos(app){
         };
         return btn;
       });
-      panel.append(head,grid);app.$('#roomGeo').append(panel);
+      const escalaUI=document.createElement('div'),etiqueta=document.createElement('label');
+      escalaUI.className='floorScale';
+      etiqueta.textContent='Escala de textura';etiqueta.htmlFor='floorScale';
+      valor=document.createElement('output');valor.setAttribute('for','floorScale');
+      rango=document.createElement('input');rango.type='range';rango.id='floorScale';
+      rango.min=50;rango.max=200;rango.step=5;
+      rango.oninput=()=>cambiarEscala(rango.valueAsNumber);
+      restablecer=document.createElement('button');restablecer.type='button';
+      restablecer.textContent='Restablecer';restablecer.setAttribute('aria-label','Restablecer escala del piso al 100 %');
+      restablecer.onclick=()=>{cambiarEscala(100);rango.focus({preventScroll:true})};
+      escalaUI.append(etiqueta,valor,rango,restablecer);
+      panel.append(head,grid,escalaUI);app.$('#roomGeo').append(panel);
     }
     marcar();
   };
