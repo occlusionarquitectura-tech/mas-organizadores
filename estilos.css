@@ -275,3 +275,7 @@ body[data-ui].editing #summary #cleanRoom{display:none}
 #modal .accionesFoto button{flex:auto;font-size:13px;padding:0 9px;min-height:40px}
 #modal .volverFoto{background:transparent;color:var(--accent);font-size:14px;min-height:38px}
 #modal.exporting:has(.fotoIA:not(.ocultoFoto)) .renderPreview img{max-height:clamp(128px,calc(90dvh - 350px),43dvh)}
+
+.enlaceVista{display:grid;gap:4px;justify-items:center;background:var(--surface);border-radius:12px;padding:5px}
+.pasosFoto .enlaceVista img{height:clamp(92px,21dvh,195px);cursor:grab}
+.guardarVista{color:var(--accent);font-weight:600;text-underline-offset:3px;min-height:32px;display:inline-flex;align-items:center;padding:0 10px;font-size:13px}

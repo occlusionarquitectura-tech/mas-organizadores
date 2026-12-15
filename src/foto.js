@@ -36,18 +36,20 @@ export function prepararChatGPT(app,captura,descargar){
   panel.hidden=true;
   const imagen=crear('img');imagen.src=captura;imagen.alt='Captura original del diseño';
   const estado=crear('div','estadoFoto');estado.setAttribute('role','status');
-  const paso=crear('p','','En ChatGPT, adjunta el PNG descargado, pega las instrucciones y envía el mensaje.');
+  const paso=crear('p','','En ChatGPT, adjunta el PNG o arrastra la captura al chat. Pega las instrucciones y envía el mensaje.');
   const abrir=crear('a','abrirFoto','Abrir ChatGPT ↗');
   abrir.href='https://chatgpt.com/';abrir.target='_blank';abrir.rel='noopener noreferrer';
   const nota=crear('p','notaFoto','La imagen solo se comparte cuando la adjuntas. La IA puede cambiar detalles. Compara el resultado con el diseño original.');
   const detalle=crear('details'),texto=crear('textarea');
   texto.readOnly=true;texto.value=foto;texto.rows=5;texto.setAttribute('aria-label','Instrucciones para ChatGPT');
   const copiar=crear('button','black','Copiar instrucciones');
-  const guardar=crear('button','black','Descargar PNG');
-  const acciones=crear('div','accionesFoto');acciones.append(copiar,guardar);
-  detalle.append(crear('summary','','Ver instrucciones y volver a descargar'),texto,acciones);
+  const guardar=crear('a','guardarVista','Guardar la captura PNG');
+  guardar.href=captura;guardar.download='MAZORGANIZADORES-vista.png';
+  const linea=crear('div','enlaceVista');linea.append(imagen,guardar);
+  const acciones=crear('div','accionesFoto');acciones.append(copiar);
+  detalle.append(crear('summary','','Ver o copiar las instrucciones'),texto,acciones);
   const volver=crear('button','volverFoto','← Volver a la descarga');
-  panel.append(imagen,estado,paso,abrir,nota,detalle,volver);
+  panel.append(linea,estado,paso,abrir,nota,detalle,volver);
   const pie=dialog.querySelector('.renderFooter');
   pie.after(boton,panel);
   const controles=[app.$('#previewBox'),app.$('#renderMeta'),app.$('#quality'),pie,boton];
@@ -70,7 +72,6 @@ export function prepararChatGPT(app,captura,descargar){
       detalle.open=true;texto.focus();texto.select();
     }
   }
-  guardar.onclick=()=>descargar(captura,'MAZORGANIZADORES-vista');
   copiar.onclick=copiarTexto;
   volver.onclick=()=>{lote++;mostrar(false)};
   boton.onclick=()=>{

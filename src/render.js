@@ -1,4 +1,4 @@
-import { prepararChatGPT } from './foto.js?v=foto1'
+import { prepararChatGPT } from './foto.js?v=foto2'
 import { sombrearPrenda } from './vestuario.js?v=sastreria1';
 
 // Comprimir las altas luces antes de escribir en la textura de 8 bits.
