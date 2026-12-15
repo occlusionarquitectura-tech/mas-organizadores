@@ -1,3 +1,4 @@
+import { selectorTelas } from './selector-telas.js?v=tejidos1';
 export function iniciarMuebles(app3d) {
   const free=(b,k,y,except)=>app3d.W(k)===b.w&&y>=0&&y+app3d.H(k)<=app3d.state.high&&b.items.every(it=>it===except||y+app3d.H(k)<=it.y||y>=it.y+app3d.H(it.k));
   function slot(b,k,y,except){if(!b||app3d.W(k)!==b.w||app3d.state.openings.some(o=>app3d.blocks(o,{...b,items:[...b.items,{k}]},app3d.state)))return;let options=[0,app3d.state.high-app3d.H(k),app3d.clamp(Math.round(y/5)*5,0,app3d.state.high-app3d.H(k))];for(let i of b.items)if(i!==except)options.push(i.y+app3d.H(i.k),i.y-app3d.H(k));return options.filter(v=>free(b,k,v,except)).sort((a,c)=>Math.abs(a-y)-Math.abs(c-y))[0]}
@@ -26,7 +27,7 @@ export function iniciarMuebles(app3d) {
    if(y!==undefined&&(!point||Math.abs(y-target)<32)){result={b,y};break}
    }
    if(!result)return app3d.toast('Busca un espacio libre de '+app3d.W(k)+' cm o añade otra sección.');
-   app3d.checkpoint();let {b,y}=result,it={k,y,mat:copy?app3d.sel.it.mat:undefined,led:copy?!!app3d.sel.it.led:false};b.items.push(it);app3d.sel={b,it};app3d.refresh()
+   app3d.checkpoint();let {b,y}=result,it={k,y,mat:copy?app3d.sel.it.mat:undefined,tela:copy?app3d.sel.it.tela:undefined,led:copy?!!app3d.sel.it.led:false};b.items.push(it);app3d.sel={b,it};app3d.refresh()
   }
   function action(a){
    if(!app3d.sel)return;const {b,it}=app3d.sel;
@@ -58,7 +59,9 @@ export function iniciarMuebles(app3d) {
   app3d.$('#pieces').onclick=()=>{app3d.structures=false;catalog()};app3d.$('#frame').onclick=()=>{app3d.structures=true;catalog()};
   app3d.$$('#widths button').forEach(b=>b.onclick=()=>{app3d.width=+b.dataset.w;catalog()});
   function selectedPart(){return app3d.sel&&(app3d.sel.it||app3d.sel.b)}
+  const actualizarTelas=selectorTelas(app3d);
   function syncFinish(){
+   actualizarTelas();
    const target=selectedPart(),isMetal=app3d.sel?.it&&!app3d.models[app3d.sel.it.k][1].some(p=>p[0].includes('Seda')),active=target?(target.mat??(isMetal?-1:app3d.state.mat)):-2;
    app3d.$('#matName').textContent=!target?'Elige una pieza':(app3d.finishes[active]||'Metal');
    app3d.$$('#finish button').forEach((b,i)=>{b.classList.toggle('chosen',active===i);b.setAttribute('aria-pressed',active===i)})

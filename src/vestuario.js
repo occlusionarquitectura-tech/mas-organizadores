@@ -3,13 +3,13 @@
 export function acabadoPrenda(k,n){
   if(/^Barras/.test(k)){
     if(n.includes('Jumper'))return ['lana',n.endsWith('007')?0x87674e:0xc7a989];
-    if(n.includes('White'))return ['algodon',0xf0ede5];
+    if(n.includes('White'))return ['lino',0xf0ede5];
     if(n.includes('Bird'))return ['oxford',0x728da2];
-    if(n.includes('Yellow'))return ['algodon',0xb5916c];
-    if(n.includes('Fabric'))return ['algodon',0x9daba8];
+    if(n.includes('Yellow'))return ['lino',0xb5916c];
+    if(n.includes('Fabric'))return ['lino',0x9daba8];
     if(n.includes('Clear Coat'))return ['boton',0x90705c];
   }
-  if(n.startsWith('Trousers'))return ['sarga',n.includes('Black')?0x38383e:0x465972];
+  if(n.startsWith('Trousers'))return n.includes('Black')?['espiga',0x454449]:['sarga',0x465972];
   if(/^Zapatero/.test(k)){
     if(/Sole|M_Heel|szpilka|Black Plastic/.test(n))return ['suela',0x332e2d];
     if(n==='M_Steel')return ['hebilla',0xa78c64];
@@ -20,7 +20,12 @@ export function acabadoPrenda(k,n){
   return null;
 }
 
-const tejido=tipo=>['lana','oxford','algodon','sarga'].includes(tipo);
+export const telas=[
+  ['original','Combinación original'],['lino','Lino marfil'],['oxford','Oxford a rayas'],
+  ['lana','Punto camel'],['sarga','Sarga azul'],['espiga','Espiga gris']
+];
+const tejido=tipo=>telas.slice(1).some(([id])=>id===tipo);
+const atlasURL=new URL('../assets/tejidos.webp',import.meta.url).href;
 export function suavizar(p,idx,tipo){
   const count=p.length/3;
   const neighbors=Array.from({length:count},()=>new Set());
@@ -82,11 +87,11 @@ export function suavizar(p,idx,tipo){
   const points=new Float32Array(2*p.length),normal=new Float32Array(2*p.length),uv=new Float32Array(count*4);
   points.set(p);points.set(p,p.length);normal.set(axes);
   for(let i=0;i<p.length;i++)normal[i+p.length]=-axes[i];
-  const scale=tipo==='lana'?16:12;
+  const scale=tejido(tipo)?28:17;
   for(let i=0;i<2*count;i++){
     const j=i*3;
-    uv[2*i]=(points[j]*.79+points[j+2]*.72)/scale;
-    uv[2*i+1]=(points[j+1]+points[j+2]*.13)/scale;
+    uv[2*i]=(points[j]+points[j+2]*.83)/scale;
+    uv[2*i+1]=(points[j+1]+points[j+2]*.09)/scale;
   }
   const dot=(a,b)=>axes[a*3]*axes[b*3]+axes[a*3+1]*axes[b*3+1]+axes[a*3+2]*axes[b*3+2];
   const index=new Uint16Array(idx);
@@ -109,37 +114,52 @@ export function sombrearPrenda(shader){
   `);
 }
 
+// Un solo archivo para todas las muestras. El editor sigue operativo durante la descarga.
 export function materialesPrenda(app){
-  const mapas=new Map();
-  function mapa(tipo){
-    if(!tejido(tipo)&&tipo!=='cuero')return null;
-    if(mapas.has(tipo))return mapas.get(tipo);
-    const texture=app.canvasTex(256,(ctx,n)=>{
-      let seed=1357;
-      const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
-      const img=ctx.createImageData(n,n),d=img.data;
-      const row=Array.from({length:n},()=>rnd()-.5);
-      for(let y=0,i=0;y<n;y++)for(let x=0;x<n;x++,i+=4){
-        const grain=rnd()-.5;
-        let v=243+grain*16;
-        if(tipo==='cuero')v=246+grain*19;
-        else if(tipo==='sarga')v+=6*Math.cos((x+y)*Math.PI/2)+row[y]*8;
-        else if(tipo==='lana')v+=grain*16+row[y]*15+5*Math.sin(x*Math.PI/2);
-        else v+=((x^y)&1?4:-4)+row[x]*7;
-        if(tipo==='oxford'&&x%32<4)v-=32;
-        d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;
-      }
-      ctx.putImageData(img,0,0);
-    });
-    mapas.set(tipo,texture);return texture;
+  const mapas=new Map(),atlas=new Image();
+  const cuadros={lino:[0,0,0xe7d6bc],oxford:[1,0,0x6584ac],lana:[2,0,0xca9b6f],
+    sarga:[0,1,0x243655],espiga:[1,1,0x444346],cuero:[2,1,0x914c29]};
+  function imprimir(tipo,tex){
+    const [col,fila]=cuadros[tipo],c=tex.image.getContext('2d');
+    const w=atlas.width/3,h=atlas.height/2;
+    const margen=tipo==='oxford'?15:4;
+    c.drawImage(atlas,col*w+margen,fila*h+4,w-2*margen,h-8,0,0,512,512);
+    tex.needsUpdate=true;
   }
-  return ([tipo,color])=>{
-    const leather=tipo==='cuero',metal=tipo==='hebilla',cloth=tejido(tipo);
-    const mat=app.material('vestir-'+tipo+'-'+color,{
-      color,map:mapa(tipo),shininess:metal?48:leather?24:cloth?7:13,
-      specular:metal?0x726047:leather?0x34302c:cloth?0x09090a:0x161514
+  atlas.onload=()=>{
+    for(const [tipo,tex] of mapas)imprimir(tipo,tex);
+    app.paint?.();
+  };
+  atlas.src=atlasURL;
+  function mapa(tipo){
+    if(!cuadros[tipo])return null;
+    if(mapas.has(tipo))return mapas.get(tipo);
+    const tex=app.canvasTex(512,(c,n)=>{
+      c.fillStyle='#'+cuadros[tipo][2].toString(16).padStart(6,'0');c.fillRect(0,0,n,n);
     });
-    mat.userData.ropa={roughness:metal?.31:leather?.46:cloth?.89:.68,metalness:metal?.62:0};
+    if(!['oxford','sarga','espiga'].includes(tipo))tex.wrapS=tex.wrapT=app.T.MirroredRepeatWrapping;
+    if(atlas.complete&&atlas.naturalWidth)imprimir(tipo,tex);
+    mapas.set(tipo,tex);return tex;
+  }
+
+  return ([tipo,color],seleccion)=>{
+    const cambio=tejido(tipo)&&seleccion&&telas.some(([key])=>key===seleccion&&key!=='original');
+    if(cambio)tipo=seleccion;
+    const leather=tipo==='cuero',metal=tipo==='hebilla',cloth=tejido(tipo);
+    const id='vestir-'+tipo+'-'+(cambio?'elegida':color);
+    if(app.matCache[id])return app.matCache[id];
+    const mat=app.material(id,{
+      color,map:mapa(tipo),shininess:metal?48:leather?26:cloth?7:13,
+      specular:metal?0x726047:leather?0x3b3632:cloth?0x09090a:0x161514
+    });
+    if(cloth||leather){
+      const base=new app.T.Color(cuadros[tipo][2]);
+      const objetivo=cambio||tipo==='oxford'||tipo==='espiga'?base:new app.T.Color(color);
+      mat.color.setRGB(objetivo.r/base.r,objetivo.g/base.g,objetivo.b/base.b);
+      if(tipo==='sarga'&&cambio)mat.color.multiplyScalar(1.45);
+      if(tipo==='espiga')mat.color.multiplyScalar(1.14);
+    }
+    mat.userData.ropa={roughness:metal?.31:leather?.45:cloth?.87:.68,metalness:metal?.62:0};
     mat.onBeforeCompile=sombrearPrenda;
     return mat;
   };

@@ -1,4 +1,4 @@
-import { acabadoPrenda, suavizar, materialesPrenda } from './vestuario.js';
+import { acabadoPrenda, suavizar, materialesPrenda } from './vestuario.js?v=tejidos1';
 export function iniciarMotor(app3d) {
   app3d.renderer = undefined;
   try{app3d.renderer=new app3d.T.WebGLRenderer({canvas:app3d.el,antialias:true,preserveDrawingBuffer:true,alpha:false})}catch(e){app3d.$('#loading').innerText='Activa la aceleración gráfica o abre el planificador en Chrome, Edge o Safari con WebGL.';throw e}
@@ -42,8 +42,8 @@ export function iniciarMotor(app3d) {
    g.computeVertexNormals();let p=g.attributes.position.array,n=g.attributes.normal.array,uv=new Float32Array(p.length/3*2);
    for(let a=0,b=0;a<p.length;a+=3,b+=2){let x=Math.abs(n[a]),y=Math.abs(n[a+1]),z=Math.abs(n[a+2]);uv[b]=(x>y&&x>z?p[a+2]:p[a])/68;uv[b+1]=(y>x&&y>z?p[a+2]:p[a+1])/68}
    g.addAttribute('uv',new app3d.T.BufferAttribute(uv,2));meshCache[id]=g;return g}
-  function surface(n,i,k,finish){
-   const spec=acabadoPrenda(k,n);if(spec)return vestir(spec);
+  function surface(n,i,k,finish,tela){
+   const spec=acabadoPrenda(k,n);if(spec)return vestir(spec,tela);
    const hasPanel=app3d.models[k][1].some(p=>p[0].includes('Seda'));
    if(finish!=null&&!hasPanel&&n.startsWith('M_Metal')&&!k.startsWith('Back'))return material('tex'+finish,{map:finishes3d[finish],color:0xfafafa});
    const active=finish??app3d.state.mat;
@@ -54,7 +54,7 @@ export function iniciarMotor(app3d) {
    return material('c'+color,{color})}
   function model(k,parent,x,y,z){
    app3d.models[k][1].forEach(([n],i)=>{if(!app3d.clothes&&(acabadoPrenda(k,n)||(!n.startsWith('M_')&&!/Glass|Chrome/.test(n))))return;
-   let m=place(geometry(k,i),surface(n,i,k,parent.userData.ref?.it?parent.userData.ref.it.mat:parent.userData.ref?.b.mat),x,y,z,1,1,1,parent);m.castShadow=true})
+   let m=place(geometry(k,i),surface(n,i,k,parent.userData.ref?.it?parent.userData.ref.it.mat:parent.userData.ref?.b.mat,parent.userData.ref?.it?.tela),x,y,z,1,1,1,parent);m.castShadow=true})
   }
 
   Object.assign(app3d, { scene, perspective, ortho, sun, hemi, fill, group, ray, v3, canvasTex, rnd, oak, walltex, finishes3d, boxGeo, plane, matCache, material, place, shadow, model })
