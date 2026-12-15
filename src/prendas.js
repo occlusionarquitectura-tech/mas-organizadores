@@ -22,7 +22,26 @@ export function esRecambio(k,n){
   if(barras[k])return !/^(M_|Hanger Metal|Metal Chrome|Plastic Clear Coat\.014)/.test(n);
   return !!pantaloneros[k]&&n.startsWith('Trousers');
 }
+function giro(i){return i===0?.013:.057+.012*Math.sin(i*1.4)}
+function ajustarPerchas(k,n,p){
+  const ejes=barras[k];
+  if(!ejes||!(n.startsWith('Hanger Metal')||n==='Plastic Clear Coat.014'))return;
+  // Los soportes anteriores estaban inclinados lateralmente. Centrar los brazos
+  // dentro de los hombros siguiendo el giro de cada camisa, sin mover el arco.
+  const base=k==='Barras50'?82.75:87.8;
+  for(let j=0;j<p.length;j+=3){
+    const x=p[j],y=p[j+1],z=p[j+2];
+    if(y>=base||y<65)continue;
+    let i=0;
+    while(i+1<ejes.length && x>(ejes[i]+ejes[i+1])/2)i++;
+    const d=(z-32.25)*.86;
+    p[j]=ejes[i]+d*Math.sin(giro(i))+(x-ejes[i])*.10;
+    if(n.startsWith('Hanger Metal'))p[j+1]-=.22*Math.abs(d);
+    p[j+2]=32.25+d*Math.cos(giro(i));
+  }
+}
 export function filtrarHerrajes(k,n,p,indices){
+  ajustarPerchas(k,n,p);
   const minimo=barras[k]&&n==='Plastic Clear Coat.014'?65:
     k==='PantaloneroMetalico50'&&n==='M_SedaGiornio'?34:0;
   if(!minimo)return indices;
@@ -106,7 +125,7 @@ export function crearGuardarropa(app,vestir,material,place){
       barras[k].forEach((pos,i)=>{
         const look=camisas[small?[0,1,4,3,2,5][i]:i];
         completarGancho(parent,x+pos,y+base,z+32.25,small?6.75:6.82);
-        const ang=(i===0?.013:.057+.012*Math.sin(i*1.4));
+        const ang=giro(i);
         prenda(parent,x+pos,y+base,z+31.85,ang,look,tela);
       });
     }else{
