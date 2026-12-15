@@ -106,6 +106,30 @@ export function suavizar(p,idx,tipo){
 
 // Resolver el lado visible por píxel, incluso en las caras interiores de los pliegues.
 export function sombrearPrenda(shader){
+  // Proyección local en centímetros, estable al mover el módulo o girar la cámara.
+  // Los tres ejes comparten escala. Se preservan las UV de Blender en la geometría.
+  if(shader.fragmentShader.includes('#include <map_fragment>')){
+    const vars='\n#ifdef USE_MAP\nvarying vec3 vTejidoP;\nvarying vec3 vTejidoN;\n#endif\n';
+    shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      #ifdef USE_MAP
+        vTejidoP=position/18.0;
+        vTejidoN=normal;
+      #endif
+    `);
+    shader.fragmentShader=vars+shader.fragmentShader.replace('#include <map_fragment>',`
+      #ifdef USE_MAP
+        vec3 pesoTela=abs(vTejidoN);
+        pesoTela*=pesoTela;
+        pesoTela=pesoTela*pesoTela*pesoTela;
+        pesoTela/=max(.00001,dot(pesoTela,vec3(1.)));
+        vec4 muestraTela=texture2D(map,vTejidoP.zy)*pesoTela.x
+                       +texture2D(map,vTejidoP.xz)*pesoTela.y
+                       +texture2D(map,vTejidoP.xy)*pesoTela.z;
+        diffuseColor*=mapTexelToLinear(muestraTela);
+      #endif
+    `);
+  }
   const token='#include <normal_fragment_begin>';
   shader.fragmentShader='uniform mat4 projectionMatrix;\n'+shader.fragmentShader.replace(token,token+`
     vec3 vistaTela=projectionMatrix[2][3]==0.0?vec3(0.,0.,1.):normalize(vViewPosition);

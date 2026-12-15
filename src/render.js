@@ -1,4 +1,4 @@
-import { sombrearPrenda } from './vestuario.js?v=tejidos1';
+import { sombrearPrenda } from './vestuario.js?v=ropa2';
 
 // Comprimir las altas luces antes de escribir en la textura de 8 bits.
 // Aplicar una sola ganancia al RGB conserva el tono de la madera y las telas.

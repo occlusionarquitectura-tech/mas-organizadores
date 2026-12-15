@@ -1,4 +1,5 @@
-import { acabadoPrenda, suavizar, materialesPrenda } from './vestuario.js?v=tejidos1';
+import { crearGuardarropa, esRecambio, filtrarHerrajes } from './prendas.js?v=ropa2';
+import { acabadoPrenda, suavizar, materialesPrenda } from './vestuario.js?v=ropa2';
 export function iniciarMotor(app3d) {
   app3d.renderer = undefined;
   try{app3d.renderer=new app3d.T.WebGLRenderer({canvas:app3d.el,antialias:true,preserveDrawingBuffer:true,alpha:false})}catch(e){app3d.$('#loading').innerText='Activa la aceleración gráfica o abre el planificador en Chrome, Edge o Safari con WebGL.';throw e}
@@ -26,9 +27,11 @@ export function iniciarMotor(app3d) {
   function place(geo,mat,x,y,z,w=1,h=1,d=1,parent=group){const m=new app3d.T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(w,h,d);m.receiveShadow=true;parent.add(m);return m}
   function shadow(parent,x,y,z,w,h,opacity,floor=false){let id='a'+opacity;const mat=matCache[id]||(matCache[id]=new app3d.T.MeshBasicMaterial({map:shadeTex,transparent:true,depthWrite:false,opacity}));let m=place(plane,mat,x,y,z,w*1.42,h*1.42,1,parent);m.receiveShadow=false;if(floor)m.rotation.x=-Math.PI/2}
   const vestir=materialesPrenda(app3d);
+  const vestirSoporte=crearGuardarropa(app3d,vestir,material,place);
   function decode([offset, count], ArrayType) { return new ArrayType(app3d.buffer, offset, count) }
   function geometry(k,i){const id=k+'_'+i;if(meshCache[id])return meshCache[id];
-   const [name,vs,fs]=app3d.models[k][1][i],pos=Float32Array.from(decode(vs,Int16Array),v=>v*.01),index=decode(fs,Uint16Array);
+   const [name,vs,fs]=app3d.models[k][1][i],pos=Float32Array.from(decode(vs,Int16Array),v=>v*.01),indices=decode(fs,Uint16Array);
+   const index=app3d.prendas?filtrarHerrajes(k,name,pos,indices):indices;
    const spec=acabadoPrenda(k,name);
    if(spec){
      const data=suavizar(pos,index,spec[0]),geo=new app3d.T.BufferGeometry();
@@ -53,8 +56,10 @@ export function iniciarMotor(app3d) {
    let color=/Black|black|czarna|Sole/.test(n)?0x323035:/Trousers/.test(n)?0x5a606b:/White/.test(n)?0xfaf7f0:[0x3a3435,0xe3d2bb,0xbac5c8,0x454950,0xaaa6a1,0xede8df,0x896454,0xbaa082,0x56443c,0x7f8c9d,0xcebeab][i%11];
    return material('c'+color,{color})}
   function model(k,parent,x,y,z){
-   app3d.models[k][1].forEach(([n],i)=>{if(!app3d.clothes&&(acabadoPrenda(k,n)||(!n.startsWith('M_')&&!/Glass|Chrome/.test(n))))return;
+   app3d.models[k][1].forEach(([n],i)=>{if(app3d.prendas&&esRecambio(k,n))return;
+   if(!app3d.clothes&&(acabadoPrenda(k,n)||(!n.startsWith('M_')&&!/Glass|Chrome/.test(n))))return;
    let m=place(geometry(k,i),surface(n,i,k,parent.userData.ref?.it?parent.userData.ref.it.mat:parent.userData.ref?.b.mat,parent.userData.ref?.it?.tela),x,y,z,1,1,1,parent);m.castShadow=true})
+   if(app3d.prendas)vestirSoporte(k,parent,x,y,z);
   }
 
   Object.assign(app3d, { scene, perspective, ortho, sun, hemi, fill, group, ray, v3, canvasTex, rnd, oak, walltex, finishes3d, boxGeo, plane, matCache, material, place, shadow, model })
