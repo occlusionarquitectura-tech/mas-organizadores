@@ -1,4 +1,39 @@
 export function iniciarHabitacion(app3d) {
+  const PASO=5;
+  const superior=cm=>Math.ceil(cm/PASO)*PASO;
+  const medidas=[
+    ['#rw','width','ancho'],
+    ['#rd','depth','fondo'],
+    ['#rh','height','altura']
+  ];
+  // Adaptar diseños anteriores sin reducir el espacio ni desplazar el clóset
+  // respecto al muro izquierdo y las aberturas del fondo.
+  function prepararMedidas(){
+    const sala=app3d.state,anchoAnterior=sala.width;
+    for(const [selector,clave] of medidas){
+      const campo=app3d.$(selector);
+      campo.step=String(PASO);
+      campo.title='En pasos de 5 cm';
+      sala[clave]=superior(sala[clave]);
+    }
+    const extra=sala.width-anchoAnterior;
+    if(extra)for(const modulo of sala.bays)modulo.x-=extra/2;
+    const ayuda=app3d.$('#roomGeo p');
+    if(ayuda)ayuda.textContent='Arrastra los muros rojos o escribe el ancho, el fondo y la altura en múltiplos de 5 cm.';
+  }
+  prepararMedidas();
+
+  function validarPaso(){
+    for(const [selector,,nombre] of medidas){
+      const campo=app3d.$(selector),cm=campo.valueAsNumber;
+      if(!Number.isFinite(cm))return 'Completa la medida de '+nombre+' en centímetros.';
+      if(cm>=+campo.min&&cm<=+campo.max&&cm%PASO!==0){
+        const alto=superior(cm);
+        return 'Usa múltiplos de 5 cm para '+(nombre==='altura'?'la ':'el ')+nombre+'. Prueba con '+(alto-PASO)+' o '+alto+' cm.';
+      }
+    }
+    return '';
+  }
   const sides={left:'izquierdo',right:'derecho',back:'del fondo',front:'del frente'};
   const areaText=()=>Number(app3d.state.width*app3d.state.depth/10000).toLocaleString('es-CO',{minimumFractionDigits:2,maximumFractionDigits:2})+' m²';
   app3d.openingMode=false;
@@ -60,7 +95,7 @@ export function iniciarHabitacion(app3d) {
    app3d.openingMode=on;app3d.$('#roomGeo').hidden=on;app3d.$('#openingEditor').hidden=!on;app3d.$('#pins').hidden=!on;app3d.$('#walls').hidden=on;
    app3d.$('#geometryTab').classList.toggle('current',!on);app3d.$('#openingsTab').classList.toggle('current',on);
    if(on){opIndex=app3d.state.openings.length-1;opFields();makePins()}
-   setError();app3d.paint()
+   setError(on?'':validarPaso());app3d.paint()
   }
   function addOpening(kind){
    if(!app3d.editing||app3d.movingOp)return;
@@ -130,25 +165,35 @@ export function iniciarHabitacion(app3d) {
   function roomInput(){
    if(!app3d.editing||app3d.wallDrag)return;
    let w=+app3d.$('#rw').value,d=+app3d.$('#rd').value,h=+app3d.$('#rh').value,high=+app3d.$('#mh').value,[l,r]=app3d.bounds();
-   const err=![w,d,h].every(Number.isInteger)?'Usa centímetros enteros.':w<150||w>650?'El ancho debe estar entre 150 y 650 cm.':d<100||d>650?'El fondo debe estar entre 100 y 650 cm.':h<200||h>420?'La altura debe estar entre 200 y 420 cm.':high>h?'El techo queda por debajo de los paneles.':r-l>w?'El conjunto necesita al menos '+Math.ceil(r-l)+' cm de ancho.':app3d.state.bays.some(b=>b.items.some(it=>it.y+app3d.H(it.k)>high))?'Baja los accesorios que superan la altura de las secciones.':'';
+   const err=validarPaso()||(w<150||w>650?'El ancho debe estar entre 150 y 650 cm.':d<100||d>650?'El fondo debe estar entre 100 y 650 cm.':h<200||h>420?'La altura debe estar entre 200 y 420 cm.':high>h?'El techo queda por debajo de los paneles.':r-l>w?'El conjunto necesita al menos '+superior(r-l)+' cm de ancho.':app3d.state.bays.some(b=>b.items.some(it=>it.y+app3d.H(it.k)>high))?'Baja los accesorios que superan la altura de las secciones.':'');
    setError(err);if(err)return;
    let off=l< -w/2?-w/2-l:r>w/2?w/2-r:0;
    let error=roomConflict({...app3d.state,width:w,depth:d,height:h,high,bays:app3d.state.bays.map(b=>({...b,x:b.x+off}))});if(error){setError(error+' Ajusta las aberturas antes de cambiar el tamaño.');return}
    app3d.state.bays.forEach(b=>b.x+=off);Object.assign(app3d.state,{width:w,depth:d,height:h,high});app3d.rebuild()
   }
+  function origenMuro(side){
+    const {width:w,depth:d,bays,openings}=app3d.state;
+    return {side,w,d,xs:bays.map(b=>b.x),bounds:app3d.bounds(),openStarts:openings.map(o=>o.start),scale:app3d.orthoScale,cx:0,cz:d/2};
+  }
   function startWall(side,e){
    if(!app3d.editing||app3d.openingMode||app3d.mode!=='plan'||app3d.wallDrag)return;
    e.preventDefault();let btn=app3d.$('#wall-'+side);btn.setPointerCapture(e.pointerId);btn.classList.add('pulled');
-   app3d.wallDrag={side,id:e.pointerId,x:e.clientX,y:e.clientY,w:app3d.state.width,d:app3d.state.depth,xs:app3d.state.bays.map(b=>b.x),bounds:app3d.bounds(),openStarts:app3d.state.openings.map(o=>o.start),scale:app3d.orthoScale,cx:0,cz:app3d.state.depth/2};
+   app3d.wallDrag={...origenMuro(side),id:e.pointerId,x:e.clientX,y:e.clientY};
    inputs();setError()
   }
   function moveWall(e){
    let t=app3d.wallDrag;if(!t||t.id!==e.pointerId||!app3d.editing||app3d.mode!=='plan')return;
+   const horizontal=t.side==='left'||t.side==='right';
+   const cm=(horizontal?e.clientX-t.x:e.clientY-t.y)/t.scale;
+   ajustarMuro(t,Math.sign(cm)*Math.round(Math.abs(cm)/PASO)*PASO);
+  }
+  function ajustarMuro(t,desplazamiento){
    const prev=[app3d.state.width,app3d.state.depth,t.cx,t.cz],xs=app3d.state.bays.map(b=>b.x),starts=app3d.state.openings.map(o=>o.start);
    let horizontal=t.side==='left'||t.side==='right',inverted=t.side==='left'||t.side==='back';
-   let diff=Math.round((horizontal?e.clientX-t.x:e.clientY-t.y)/t.scale)*(inverted?-1:1),limit=false;
+   const diff=desplazamiento*(inverted?-1:1);
+   let limit=false;
    if(horizontal){
-   let need=Math.ceil(t.w/2+(inverted?-t.bounds[0]:t.bounds[1])),w=app3d.clamp(t.w+diff,Math.max(150,need),650);
+   let need=superior(t.w/2+(inverted?-t.bounds[0]:t.bounds[1])),w=app3d.clamp(t.w+diff,Math.max(150,need),650);
    limit=w!==t.w+diff;app3d.state.width=w;t.cx=(inverted?1:-1)*(w-t.w)/2;
    app3d.state.bays.forEach((b,i)=>b.x=t.xs[i]+t.cx)
    }else{
@@ -156,7 +201,7 @@ export function iniciarHabitacion(app3d) {
    }
    app3d.state.openings.forEach((o,i)=>{let hx=o.side==='back'||o.side==='front';o.start=t.openStarts[i]+(inverted&&horizontal===hx?(horizontal?app3d.state.width-t.w:app3d.state.depth-t.d):0)});
    const error=roomConflict();if(error){[app3d.state.width,app3d.state.depth,t.cx,t.cz]=prev;app3d.state.bays.forEach((b,i)=>b.x=xs[i]);app3d.state.openings.forEach((o,i)=>o.start=starts[i]);app3d.$('#warn').textContent=error;return}
-   app3d.$('#warn').textContent=limit?(horizontal&&diff<0&&app3d.state.width>150?'El muro llegó al clóset.':'Llegaste al límite de la habitación.'):'';
+   setError();app3d.$('#warn').textContent=limit?(horizontal&&diff<0&&app3d.state.width>150?'El muro llegó al clóset.':'Llegaste al límite de la habitación.'):'';
    inputs();app3d.rebuild()
   }
   function endWall(e,canceled=false){
@@ -168,12 +213,14 @@ export function iniciarHabitacion(app3d) {
    let b=document.createElement('button');b.className='wall'+(['back','front'].includes(key)?' horizontal':'');b.id='wall-'+key;b.title='Mover muro '+sides[key];b.setAttribute('aria-label',b.title);b.innerHTML='<b>'+app3d.icon('grip')+'</b>';app3d.$('#walls').append(b);
    b.onpointerdown=e=>startWall(key,e);b.onpointermove=moveWall;b.onpointerup=e=>endWall(e);b.onpointercancel=e=>endWall(e,true);b.onlostpointercapture=e=>endWall(e);
    b.onkeydown=e=>{
-   let horiz=['left','right'].includes(key),dir=horiz?{ArrowLeft:-1,ArrowRight:1}:{ArrowUp:-1,ArrowDown:1},delta=dir[e.key];if(!delta||!app3d.editing)return;
-   e.preventDefault();let minus=['left','back'].includes(key)?-1:1,before=app3d.state.width;
-   let field=app3d.$(horiz?'#rw':'#rd'),orig=+field.value;field.value=orig+minus*delta*(e.shiftKey?10:1);
-   let xs=app3d.state.bays.map(b=>b.x);if(horiz){let [l,r]=app3d.bounds();if(+field.value<Math.ceil(before/2+(minus<0?-l:r))){field.value=orig;return}}
-   roomInput();if(app3d.$('#apply').disabled){inputs();setError();return}
-   if(horiz)app3d.state.bays.forEach((b,i)=>b.x=xs[i]-delta*(e.shiftKey?10:1)/2);if(roomConflict()){app3d.state.bays.forEach((b,i)=>b.x=xs[i]);app3d.state.width=before;inputs()}app3d.rebuild()
+    if(!app3d.editing||app3d.openingMode||app3d.wallDrag||app3d.mode!=='plan')return;
+    const horizontal=key==='left'||key==='right';
+    const direccion=horizontal?{ArrowLeft:-1,ArrowRight:1}:{ArrowUp:-1,ArrowDown:1};
+    const delta=direccion[e.key];
+    if(!delta)return;
+    e.preventDefault();
+    if(app3d.$('#apply').disabled)return;
+    ajustarMuro(origenMuro(key),delta*PASO);
    }
   }
   function roomUI(open){app3d.$('#shop').hidden=open;app3d.$('#roomPanel').hidden=!open;app3d.$('#walls').hidden=!open;app3d.$('#areaGuide').hidden=!open;document.body.classList.toggle('editing',open)}
