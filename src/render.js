@@ -1,3 +1,4 @@
+import { prepararChatGPT } from './foto.js?v=foto1'
 import { sombrearPrenda } from './vestuario.js?v=sastreria1';
 
 // Comprimir las altas luces antes de escribir en la textura de 8 bits.
@@ -44,6 +45,7 @@ export function iniciarRender(app3d) {
    app3d.modal.classList.add('exporting');
    const preview=app3d.$('#renderImg'),box=app3d.$('#previewBox'),meta=app3d.$('#renderMeta'),status=app3d.$('#renderState'),save=app3d.$('#savePng'),buttons=app3d.$$('#quality button'),ratio=app3d.el.clientWidth/app3d.el.clientHeight,view=app3d.cam.clone();
    preview.src=snapshot;
+   prepararChatGPT(app3d,snapshot,pngLink);
    const levels=[1920,2560,3840];
    app3d.$('#fastPng').onclick=()=>pngLink(snapshot,'MAZORGANIZADORES-vista');
    async function start(side){

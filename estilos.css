@@ -254,3 +254,24 @@ body[data-ui].editing #summary #cleanRoom{display:none}
 #roomPanel .floorScale button{border:0;min-height:30px;border-radius:7px;background:transparent;color:var(--accent);font-size:12px;padding:0 2px;width:auto;font-weight:600}
 #roomPanel .floorScale button:disabled{opacity:.63;color:var(--muted);cursor:default}
 #roomPanel .floorScale button:enabled:hover{text-decoration:underline}
+
+/* Preparar la captura para una edición fotográfica opcional */
+#modal.exporting .ocultoFoto,.pasosFoto[hidden]{display:none!important}
+#modal.exporting .fotoIA{display:grid;gap:3px;width:100%;min-height:57px;margin-top:10px;padding:9px 12px;border-radius:13px;border:1px solid var(--hair);background:var(--surface);color:var(--text);text-align:center;white-space:normal}
+#modal.exporting .fotoIA:hover{border-color:var(--accent)}
+.fotoIA strong{font-size:14px;line-height:1.3}
+.fotoIA small{font-weight:500;font-size:12px;line-height:1.35;color:var(--muted)}
+.pasosFoto{display:grid;gap:12px;font-size:14px;line-height:1.45;min-width:0}
+.pasosFoto img{width:100%;height:clamp(100px,25dvh,240px);object-fit:contain;background:var(--surface);border-radius:12px}
+.pasosFoto .estadoFoto{font-size:15px;font-weight:700}
+#modal .pasosFoto p{margin:0;font-size:14px;line-height:1.5;color:var(--text)}
+#modal .pasosFoto .notaFoto{font-size:12px;color:var(--muted)}
+.pasosFoto .abrirFoto{display:flex;align-items:center;justify-content:center;min-height:44px;background:#b80d20;color:white;border-radius:12px;font-weight:650;text-decoration:none}
+.pasosFoto .abrirFoto:hover{background:#970b1c}
+.pasosFoto details{border-block:1px solid var(--hair);padding:10px 0;min-width:0}
+.pasosFoto summary{cursor:pointer;font-size:13px;font-weight:600}
+.pasosFoto textarea{margin:10px 0 6px;padding:10px;width:100%;font:inherit;font-size:13px;resize:vertical;background:var(--surface);border-radius:9px;border:1px solid var(--hair);color:var(--text)}
+.accionesFoto{display:flex;flex-wrap:wrap;gap:6px}
+#modal .accionesFoto button{flex:auto;font-size:13px;padding:0 9px;min-height:40px}
+#modal .volverFoto{background:transparent;color:var(--accent);font-size:14px;min-height:38px}
+#modal.exporting:has(.fotoIA:not(.ocultoFoto)) .renderPreview img{max-height:clamp(128px,calc(90dvh - 350px),43dvh)}
