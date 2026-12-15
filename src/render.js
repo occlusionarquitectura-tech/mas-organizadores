@@ -1,3 +1,18 @@
+import { sombrearPrenda } from './vestuario.js';
+
+// Comprimir las altas luces antes de escribir en la textura de 8 bits.
+// Aplicar una sola ganancia al RGB conserva el tono de la madera y las telas.
+function curvaFoto(shader){
+  const salida='#include <tonemapping_fragment>';
+  shader.fragmentShader=shader.fragmentShader.replace(salida,`
+    float pico=max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b));
+    float altas=max(pico-.61,0.);
+    float nivel=min(pico,.61)+.37*(1.-exp(-altas/.37));
+    gl_FragColor.rgb*=nivel/max(.00001,pico);
+  `+salida);
+}
+function curvaPrenda(shader){sombrearPrenda(shader);curvaFoto(shader)}
+
 export function iniciarRender(app3d) {
   let activeJob=null;
   function cancelExport(){
@@ -75,9 +90,9 @@ export function iniciarRender(app3d) {
   function studioScene(own){
    const studio=own(new app3d.T.Scene()),env=own(studioHDR()),mapped=new Map();
    studio.background=app3d.scene.background.clone();
-   const key=new app3d.T.DirectionalLight(app3d.night?0xffc997:0xfff7ea,app3d.night?.27:.465);
-   const sky=new app3d.T.HemisphereLight(app3d.night?0xb4c9fb:0xfffefd,app3d.night?0xab816f:0xead9c8,app3d.night?.4:.73);
-   const bounce=new app3d.T.DirectionalLight(app3d.night?0xa1caff:0xe2efff,app3d.night?.055:.112);
+   const key=new app3d.T.DirectionalLight(app3d.night?0xffc997:0xfff8f0,app3d.night?.24:.46);
+   const sky=new app3d.T.HemisphereLight(app3d.night?0xb4c9fb:0xfffefd,app3d.night?0xab816f:0xe8d9ce,app3d.night?.355:.59);
+   const bounce=new app3d.T.DirectionalLight(app3d.night?0xa1caff:0xe2efff,app3d.night?.05:.088);
    bounce.position.set(380,130,320);key.target.position.set(0,app3d.state.high*.49,15);
    studio.add(sky,key,key.target,bounce);
    key.castShadow=true;
@@ -91,22 +106,30 @@ export function iniciarRender(app3d) {
     if(!m.isMeshPhongMaterial)return m;
     const metal=m===app3d.matCache.steel||m===app3d.matCache.hardware||m===app3d.matCache.alu||m===app3d.matCache.ledrail;
     const panel=app3d.finishes3d.includes(m.map),floor=!!m.map?.userData?.piso;
+    const ropa=m.userData?.ropa;
     const p=own(new app3d.T.MeshStandardMaterial({color:m.color,map:m.map,side:m.side,emissive:m.emissive,
-     roughness:metal?.36:panel?.63:floor?.58:m.transparent?.25:.91,metalness:metal?.48:0,
+     roughness:ropa?.roughness??(metal?.36:panel?.68:floor?.62:m.transparent?.25:.91),
+     metalness:ropa?.metalness??(metal?.48:0),
      opacity:m.opacity,transparent:m.transparent,depthWrite:m.depthWrite,
-     envMap:metal||floor||panel||m.transparent?env:null,envMapIntensity:metal?.95:.55,
+     envMap:metal||floor||panel||m.transparent||ropa?.roughness<.5?env:null,envMapIntensity:metal?.75:ropa?.32:.38,
      bumpMap:panel||floor?m.map:null,bumpScale:floor?.12:.08}));
-    if(m===app3d.matCache.side)p.emissive.setHex(app3d.night?0x08070a:0x292829);
+    p.onBeforeCompile=ropa?curvaPrenda:curvaFoto;
+    if(m===app3d.matCache.side)p.emissive.setHex(app3d.night?0x030304:0x090909);
     mapped.set(m,p);return p
    }
    // Share only the existing immutable meshes and texture data. No measurement or selection overlays.
    app3d.group.traverseVisible(m=>{
     if(m.isSpotLight){
      const src=m.clone();src.position.setFromMatrixPosition(m.matrixWorld);
-     src.target.position.setFromMatrixPosition(m.target.matrixWorld);src.intensity*=.87;studio.add(src,src.target);return
+     src.target.position.setFromMatrixPosition(m.target.matrixWorld);src.intensity*=.60;studio.add(src,src.target);return
     }
     if(!m.isMesh&&!m.isLine)return;
     const node=m.isLine?new app3d.T.Line(m.geometry,m.material):new app3d.T.Mesh(m.geometry,upgrade(m.material));
+    if(m.userData.spill){node.material=own(m.material.clone());node.material.opacity=.24}
+    // Evitar superponer las sombras pintadas de la vista rápida a las sombras reales.
+    else if(m.material.isMeshBasicMaterial&&m.material.transparent&&m.geometry===app3d.plane){
+      node.material=own(m.material.clone());node.material.opacity*=.32;
+    }
     node.matrixAutoUpdate=false;node.matrix.copy(m.matrixWorld);node.renderOrder=m.renderOrder;
     node.castShadow=m.castShadow&&!m.material.transparent;node.receiveShadow=m.receiveShadow;
     studio.add(node);
@@ -142,7 +165,7 @@ export function iniciarRender(app3d) {
      fragmentShader:`
      varying vec3 N;varying float z;
      void main(){
-      vec3 n=normalize(N);if(n.z<0.)n=-n;
+     vec3 n=normalize(N);if(n.z<0.)n=-n;
       float d=z*(255./4096.);
       gl_FragColor=vec4(floor(d)/255.,fract(d),.5+.5*n.xy);
      }`}));
@@ -157,35 +180,45 @@ export function iniciarRender(app3d) {
        vec4 data=texture2D(distances,tex);float z=readZ(data);
        vec2 nXY=data.ba*2.-1.;vec3 n=vec3(nXY,sqrt(max(0.,1.-dot(nXY,nXY))));
        vec3 src=texture2D(beauty,tex).rgb;
-       float occ=0.;vec3 glow=vec3(0.);
+      float occ=0.;vec3 glow=vec3(0.),indirecta=vec3(0.);
        float scale=pitch*mix(z,1.,flatView);
-       float radius=clamp(8./max(scale,.001),4.,37.);
+      float radius=clamp(12./max(scale,.001),5.,37.);
        float angle=6.2831853*fract(52.982*fract(dot(atPx,vec2(.06711,.005837))));
        vec2 axis=vec2(cos(angle),sin(angle));
-       for(int i=0;i<24;i++){
+      for(int i=0;i<32;i++){
         axis=mat2(-.737369,.67549,-.67549,-.737369)*axis;
-        float f=(float(i)+.5)/24.;
+       float f=(float(i)+.5)/32.;
         vec2 disp=floor(axis*(1.4+f*f*radius)+.5);
-        float other=readZ(texture2D(distances,tex+disp*pixel));
+       vec2 coord=tex+disp*pixel;
+       vec4 muestra=texture2D(distances,coord);
+       float other=readZ(muestra);
         vec3 delta=vec3(disp*scale+(1.-flatView)*(other-z)*pitch*(rel+disp),z-other);
         float lengthD=length(delta);
         float facing=max(0.,dot(delta,n)-.12)/max(.001,lengthD);
-        occ+=facing*(1.-smoothstep(2.,23.,lengthD));
+       float peso=facing*(1.-smoothstep(2.,24.,lengthD));
+       occ+=peso;
+       // Un rebote difuso local. Sólo superficies visibles que se miran entre sí.
+       vec2 xy=muestra.ba*2.-1.;
+       vec3 n2=vec3(xy,sqrt(max(0.,1.-dot(xy,xy))));
+       float emite=max(0.,-dot(n2,delta))/max(.001,lengthD);
+       vec3 luz=texture2D(beauty,coord).rgb;
+       indirecta+=luz*luz*(peso*emite);
         if(hasLED>.5){
          vec3 l=texture2D(beauty,tex+axis*pixel*(1.+f*f*19.)).rgb;
          glow+=l*smoothstep(.895,1.,l.r)*smoothstep(.08,.28,l.r-l.b);
         }
        }
-       float ao=(z<4095.)?clamp(occ*.049,0.,.41):0.;
-       vec3 c=src*(1.-ao)+glow*.012;
-       c=(c-.48)*1.062+.482;
-       c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.065);
+      float ao=(z<4095.)?clamp(occ*.043,0.,.43):0.;
+      vec3 rebote=clamp(indirecta*.033,0.,.15);
+      vec3 c=src*(1.-ao)+rebote*sqrt(src)*(1.-src)+glow*.004;
+      c=max(vec3(0.),(c-.40)*1.025+.397);
+      c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.018);
        vec2 edge=rel/span;
-       c*=1.-.135*dot(edge,edge);
+      c*=1.-.08*dot(edge,edge);
        gl_FragColor=vec4(clamp(c,.0,1.),1.);
       }`);
     const pixels=new Uint8Array(tw*th*4),image=dest.createImageData(tw,th);
-    const samples=8,steps=nx*ny*samples;
+   const samples=16,steps=nx*ny*samples;
     let done=0;
     const translucent=studio.children.filter(m=>m.material?.transparent);
     for(let row=0;row<ny;row++)for(let col=0;col<nx;col++){
@@ -200,8 +233,8 @@ export function iniciarRender(app3d) {
      for(let k=0;k<samples;k++){
       if(job.stop)return;
       const a=k*2.399963,r=Math.sqrt((k+.5)/samples);
-      camera.setViewOffset(w,h,X-pad+((k*5)%8-3.5)/8,Y-pad+(k-3.5)/8,W,H);
-      key.position.set(-330+185*r*Math.cos(a),635+142*r*Math.sin(a),680);
+     camera.setViewOffset(w,h,X-pad+((k*7)%samples+.5)/samples-.5,Y-pad+(k+.5)/samples-.5,W,H);
+     key.position.set(-330+160*r*Math.cos(a),635+132*r*Math.sin(a),680);
       app3d.renderer.render(studio,camera,color,true);
       mixPass.uniforms.last.value=acc[1-k%2].texture;mixPass.uniforms.weight.value=1/(k+1);
       app3d.renderer.render(screen,eye,acc[k%2],true);app3d.renderer.setRenderTarget(null);

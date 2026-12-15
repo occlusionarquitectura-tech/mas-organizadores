@@ -1,3 +1,4 @@
+import { acabadoPrenda, suavizar, materialesPrenda } from './vestuario.js';
 export function iniciarMotor(app3d) {
   app3d.renderer = undefined;
   try{app3d.renderer=new app3d.T.WebGLRenderer({canvas:app3d.el,antialias:true,preserveDrawingBuffer:true,alpha:false})}catch(e){app3d.$('#loading').innerText='Activa la aceleración gráfica o abre el planificador en Chrome, Edge o Safari con WebGL.';throw e}
@@ -24,15 +25,25 @@ export function iniciarMotor(app3d) {
   function material(id,props){return matCache[id]||(matCache[id]=new app3d.T.MeshPhongMaterial({side:app3d.T.DoubleSide,shininess:8,specular:0x0d0d0d,...props}))}
   function place(geo,mat,x,y,z,w=1,h=1,d=1,parent=group){const m=new app3d.T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(w,h,d);m.receiveShadow=true;parent.add(m);return m}
   function shadow(parent,x,y,z,w,h,opacity,floor=false){let id='a'+opacity;const mat=matCache[id]||(matCache[id]=new app3d.T.MeshBasicMaterial({map:shadeTex,transparent:true,depthWrite:false,opacity}));let m=place(plane,mat,x,y,z,w*1.42,h*1.42,1,parent);m.receiveShadow=false;if(floor)m.rotation.x=-Math.PI/2}
+  const vestir=materialesPrenda(app3d);
   function decode([offset, count], ArrayType) { return new ArrayType(app3d.buffer, offset, count) }
   function geometry(k,i){const id=k+'_'+i;if(meshCache[id])return meshCache[id];
    const [name,vs,fs]=app3d.models[k][1][i],pos=Float32Array.from(decode(vs,Int16Array),v=>v*.01),index=decode(fs,Uint16Array);
+   const spec=acabadoPrenda(k,name);
+   if(spec){
+     const data=suavizar(pos,index,spec[0]),geo=new app3d.T.BufferGeometry();
+     for(const [attr,array,size] of [['position',data.points,3],['normal',data.normal,3],['uv',data.uv,2]])
+       geo.addAttribute(attr,new app3d.T.BufferAttribute(array,size));
+     geo.setIndex(new app3d.T.BufferAttribute(data.index,1));
+     return meshCache[id]=geo;
+   }
    let g=new app3d.T.BufferGeometry();g.addAttribute('position',new app3d.T.BufferAttribute(pos,3));g.setIndex(new app3d.T.BufferAttribute(index,1));
    if(name.startsWith('M_')||name.includes('Glass'))g=g.toNonIndexed();
    g.computeVertexNormals();let p=g.attributes.position.array,n=g.attributes.normal.array,uv=new Float32Array(p.length/3*2);
    for(let a=0,b=0;a<p.length;a+=3,b+=2){let x=Math.abs(n[a]),y=Math.abs(n[a+1]),z=Math.abs(n[a+2]);uv[b]=(x>y&&x>z?p[a+2]:p[a])/68;uv[b+1]=(y>x&&y>z?p[a+2]:p[a+1])/68}
    g.addAttribute('uv',new app3d.T.BufferAttribute(uv,2));meshCache[id]=g;return g}
   function surface(n,i,k,finish){
+   const spec=acabadoPrenda(k,n);if(spec)return vestir(spec);
    const hasPanel=app3d.models[k][1].some(p=>p[0].includes('Seda'));
    if(finish!=null&&!hasPanel&&n.startsWith('M_Metal')&&!k.startsWith('Back'))return material('tex'+finish,{map:finishes3d[finish],color:0xfafafa});
    const active=finish??app3d.state.mat;
@@ -42,7 +53,7 @@ export function iniciarMotor(app3d) {
    let color=/Black|black|czarna|Sole/.test(n)?0x323035:/Trousers/.test(n)?0x5a606b:/White/.test(n)?0xfaf7f0:[0x3a3435,0xe3d2bb,0xbac5c8,0x454950,0xaaa6a1,0xede8df,0x896454,0xbaa082,0x56443c,0x7f8c9d,0xcebeab][i%11];
    return material('c'+color,{color})}
   function model(k,parent,x,y,z){
-   app3d.models[k][1].forEach(([n],i)=>{if(!app3d.clothes&&!n.startsWith('M_')&&!/Glass|Chrome/.test(n))return;
+   app3d.models[k][1].forEach(([n],i)=>{if(!app3d.clothes&&(acabadoPrenda(k,n)||(!n.startsWith('M_')&&!/Glass|Chrome/.test(n))))return;
    let m=place(geometry(k,i),surface(n,i,k,parent.userData.ref?.it?parent.userData.ref.it.mat:parent.userData.ref?.b.mat),x,y,z,1,1,1,parent);m.castShadow=true})
   }
 
